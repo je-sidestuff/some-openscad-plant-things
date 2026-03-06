@@ -19,6 +19,8 @@ ps_shot_rim_outer_radius  = ps_shot_rim_inner_radius + ps_shot_wall_thick;
 ps_shot_body_outer_radius = ps_shot_body_inner_radius + ps_shot_wall_thick;
 ps_shot_body_mid_radius   = (ps_shot_body_outer_radius + ps_shot_body_inner_radius) / 2;
 ps_shave_height           = 0.125;
+
+TOOTH_PICK_RADIUS = 1.75;
   
 module shot_shell() {
     
@@ -321,6 +323,273 @@ module plant_shot_assembly() {
 }
 
 
+module shot_shell_cutout(
+        rim_outer_radius  = ps_shot_rim_outer_radius,
+        body_outer_radius = ps_shot_body_outer_radius
+    ) {
+
+  union() {
+    hull() {
+      translate([0, 0, ps_shot_height - ps_shot_rim_height/2]) {
+        cylinder(r1 = rim_outer_radius + ps_shot_slip_gap/2, 
+                r2 = rim_outer_radius - ps_shot_rim_taper + ps_shot_slip_gap/2, 
+                h = ps_shot_rim_height, 
+                center = true, $fn = ps_shot_normal_fn);
+      }
+      translate([0, 0, ps_shot_rim_height/2]) {
+        cylinder(r2 = rim_outer_radius + ps_shot_slip_gap/2, 
+                r1 = rim_outer_radius - ps_shot_rim_taper + ps_shot_slip_gap/2, 
+                h = ps_shot_rim_height, 
+                center = true, $fn = ps_shot_normal_fn);
+      }
+      translate([ps_shot_flat_extrude, 0, ps_shot_height - ps_shot_rim_height/2]) {
+        cylinder(r1 = rim_outer_radius + ps_shot_slip_gap/2, 
+                r2 = rim_outer_radius - ps_shot_rim_taper + ps_shot_slip_gap/2, 
+                h = ps_shot_rim_height, 
+                center = true, $fn = ps_shot_normal_fn);
+      }
+      translate([ps_shot_flat_extrude, 0, ps_shot_rim_height/2]) {
+        cylinder(r2 = rim_outer_radius + ps_shot_slip_gap/2, 
+                r1 = rim_outer_radius - ps_shot_rim_taper + ps_shot_slip_gap/2, 
+                h = ps_shot_rim_height, 
+                center = true, $fn = ps_shot_normal_fn);
+      }
+    }
+    hull() {
+      translate([0, 0, ps_shot_height/2]) {
+        cylinder(r = body_outer_radius + ps_shot_slip_gap/2, 
+                h = ps_shot_body_height, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+      }
+      translate([ps_shot_flat_extrude, 0, ps_shot_height/2]) {
+        cylinder(r = body_outer_radius + ps_shot_slip_gap/2, 
+                h = ps_shot_body_height, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+      }
+    }
+  }
+}
+
+ps_trough_units       = 3;
+ps_trough_wall_thick  = 1.5;
+ps_trough_floor_thick = 1.5;
+ps_trough_height      = 10;
+
+module shot_trough() {
+
+  shot_distance = 2 * (ps_shot_body_inner_radius + ps_shot_wall_thick) + ps_shot_flat_extrude + ps_shot_slip_gap;
+  trough_length = ps_trough_units * shot_distance + ps_trough_wall_thick;
+  trough_width  = 2 * (ps_shot_body_inner_radius + ps_shot_wall_thick + ps_shot_slip_gap + ps_trough_wall_thick); 
+
+  difference() {
+    translate([0, 0, ps_trough_height/2])
+      cube([trough_length, trough_width, ps_trough_height], center = true);
+    // We use a for-loop as a simple alternative to a hull that preserves the rim shape
+    for(i = [0 : 1 : trough_length])
+      translate([(shot_distance * (ps_trough_units - 1))/-2 + i, 0, ps_trough_floor_thick])
+        shot_shell_cutout();
+  }
+}
+
+module shot_trough_box(include_ends = true) {
+
+  shot_distance = 2 * (ps_shot_body_inner_radius + ps_shot_wall_thick) + ps_shot_flat_extrude + ps_shot_slip_gap;
+  trough_length = ps_trough_units * shot_distance + ps_trough_wall_thick;
+  trough_width  = 2 * (ps_shot_body_inner_radius + ps_shot_wall_thick + ps_shot_slip_gap + ps_trough_wall_thick);
+  box_length    = include_ends ? trough_length + 2 * (ps_trough_wall_thick + ps_shot_slip_gap) : trough_length;
+  box_width     = trough_width + 2 * (ps_trough_wall_thick + ps_shot_slip_gap);
+    
+  difference() {
+    translate([0, 0, ps_trough_height/2])
+      cube([box_length, box_width, ps_trough_height], center = true);
+    translate([0, 0, ps_trough_height/2 + ps_trough_floor_thick])
+      cube([trough_length + 2 * ps_shot_slip_gap,
+            trough_width + 2 * ps_shot_slip_gap,
+            ps_trough_height], center = true);
+  }
+}
+
+ps_pod_ring_outer_radius = 22;
+ps_pod_ring_inner_radius = 18;
+ps_pod_ring_thickness    = 2;
+ps_pod_wall_length       = 14;
+ps_pod_wall_height       = 55;
+ps_pod_wall_thickness    = 1.5;
+ps_pod_shot_depth        = 20;
+ps_pod_shot_wall_thick   = 1.25;
+
+module shot_pod_draft() {
+
+  difference() {
+    translate([0, 0, ps_pod_ring_thickness/2])
+      cylinder(r = ps_pod_ring_outer_radius, 
+                h = ps_pod_ring_thickness, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+    cylinder(r = ps_pod_ring_inner_radius, 
+                h = LARGE_VALUE, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+  }
+  
+  translate([ps_pod_wall_length/2, 0, ps_pod_wall_height/2])
+    cube([ps_pod_wall_length, ps_pod_wall_thickness, ps_pod_wall_height], center = true);
+  
+  
+  intersection() {
+    translate([ps_pod_wall_length/2, 5, ps_pod_shot_depth]) {
+      difference() {
+        hull() {
+          rotate([0, 0, 90]) {
+            minkowski() {
+              shot_shell_cutout();
+              scale([1, 1, 0.5]) sphere(r = ps_pod_shot_wall_thick, $fn = 16);
+            }
+          }
+          translate([0, LARGE_VALUE, 0]) {
+            rotate([0, 0, 90]) {
+              minkowski() {
+                shot_shell_cutout();
+                scale([1, 1, 0.5]) sphere(r = ps_pod_shot_wall_thick, $fn = 16);
+              }
+            }
+          }
+        }
+        for(i = [0 : 1 : ps_pod_wall_length]) {
+          translate([0, i, 0]) rotate([0, 0, 90]) {
+            minkowski() {
+              shot_shell_cutout();
+              scale([0.001, 0.001, 1]) sphere(r = ps_pod_shot_wall_thick, $fn = 16);
+            }
+          }
+        }
+      }
+    }
+    cylinder(r = ps_pod_wall_length, 
+            h = LARGE_VALUE, 
+            center = true, 
+            $fn = ps_shot_normal_fn);
+  }
+}
+
+
+module shot_pod_side_positive() {
+  
+  translate([ps_pod_wall_length/2, 0, ps_pod_wall_height/2])
+    cube([ps_pod_wall_length, ps_pod_wall_thickness, ps_pod_wall_height], center = true);
+  
+  translate([ps_pod_ring_inner_radius/2, 0, ps_pod_ring_thickness/2])
+    cube([ps_pod_ring_inner_radius, ps_pod_wall_thickness, ps_pod_ring_thickness], center = true);
+  
+  intersection() {
+    union() {
+      hull() {
+        translate([ps_pod_wall_length/2, 0, ps_pod_shot_depth + ps_shot_height/2]) {
+          cylinder(r = ps_shot_body_inner_radius + ps_shot_wall_thick + ps_pod_shot_wall_thick, 
+                h = ps_shot_body_height, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+        }
+        translate([ps_pod_wall_length/2, ps_pod_ring_inner_radius, ps_pod_shot_depth + ps_shot_height/2]) {
+          cylinder(r = ps_shot_body_inner_radius + ps_shot_wall_thick + ps_pod_shot_wall_thick, 
+                h = ps_shot_body_height, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+        }
+        translate([ps_pod_wall_length/2, 0, ps_pod_shot_depth + ps_shot_height/2]) {
+          cylinder(r = ps_pod_wall_thickness/2, 
+                h = ps_pod_wall_height * 0.75, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+        }
+      }
+      hull() {
+        translate([ps_pod_wall_length/2, 0, ps_pod_shot_depth]) {
+          rotate([0, 0, 90]) {
+            minkowski() {
+              shot_shell_cutout();
+              scale([1, 1, 0.5]) sphere(r = ps_pod_shot_wall_thick, $fn = 16);
+            }
+          }
+        }
+        translate([ps_pod_wall_length/2, ps_pod_ring_inner_radius, ps_pod_shot_depth]) {
+          rotate([0, 0, 90]) {
+            minkowski() {
+              shot_shell_cutout();
+              scale([1, 1, 0.5]) sphere(r = ps_pod_shot_wall_thick, $fn = 16);
+            }
+          }
+        }
+      }
+    }
+    hull() {
+      translate([ps_pod_wall_length/2, 0, ps_pod_shot_depth + ps_shot_height/2]) {
+        rotate([0, 90, 0]) {
+          cylinder(r = ps_pod_ring_inner_radius * 0.5, 
+                h = ps_pod_wall_length, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+        }
+      }
+      translate([ps_pod_wall_length/2, ps_pod_ring_inner_radius * 2, ps_pod_shot_depth + ps_shot_height/2]) {
+        rotate([0, 90, 0]) {
+          cylinder(r = ps_pod_wall_thickness/2, 
+                h = ps_pod_wall_length, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+        }
+      }
+    }
+  }
+}
+
+ps_shot_clip_squeeze = 0.1;
+
+module shot_pod_side_cutout() {
+    
+  hull() {
+    translate([ps_pod_wall_length/2, 0, ps_pod_shot_depth + ps_shot_height/2]) {
+        cylinder(r = ps_shot_body_inner_radius - ps_shot_clip_squeeze, 
+                h = ps_shot_body_height, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+    }
+    translate([ps_pod_wall_length/2, ps_pod_ring_inner_radius * 2, ps_pod_shot_depth + ps_shot_height/2]) {
+        cylinder(r = ps_shot_body_inner_radius - ps_shot_wall_thick, 
+                h = ps_shot_body_height, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+    }
+    translate([ps_pod_wall_length/2, ps_pod_wall_thickness * 1.5, ps_pod_shot_depth + ps_shot_height/2]) {
+        cylinder(r = ps_pod_wall_thickness * 0.875, 
+                h = ps_pod_wall_height/2.5, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+    }
+  }
+  
+  translate([ps_pod_wall_length/2, 2, ps_pod_shot_depth]) {
+    rotate([0, 0, 90]) shot_shell_cutout(
+        rim_outer_radius  = ps_shot_rim_outer_radius + ps_shot_slip_gap,
+        body_outer_radius = ps_shot_body_outer_radius + ps_shot_slip_gap
+    );
+  }
+  for(i = [0 : 2 : ps_pod_wall_length]) {
+      translate([ps_pod_wall_length/2, 2 + i, ps_pod_shot_depth]) rotate([0, 0, 90]) shot_shell_cutout(
+        rim_outer_radius  = ps_shot_rim_outer_radius - ps_shot_slip_gap/2,
+        body_outer_radius = ps_shot_body_outer_radius - ps_shot_slip_gap/2
+    );
+  }
+  
+  translate([ps_pod_wall_length/2, 2, ps_pod_shot_depth + ps_shot_height/2]) {
+    rotate([90, 0, 0]) cylinder(r = TOOTH_PICK_RADIUS, 
+                h = ps_pod_wall_height, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+  }
+}
 
 /*/
 shot_shell();
@@ -329,9 +598,145 @@ shot_shell();
 shot_rotor();
 shot_stator();
 //*/
-//*//
+/*//
 plant_shot_assembly();
+//*/
+/*//
+shot_trough();
+//*/
+/*//
+shot_trough_box();
 //*/
 
 
+ps_number_of_pod_sides = 3;
+ps_pod_main_angle = 360/ps_number_of_pod_sides;
 
+
+module shot_pod() {
+  intersection() {
+    difference() {
+      union() {
+        for(i = [ps_pod_main_angle : ps_pod_main_angle : 360]) {
+          rotate([0, 0, i]) shot_pod_side_positive();
+        }
+      }
+      union() {
+        for(i = [ps_pod_main_angle : ps_pod_main_angle : 360]) {
+          rotate([0, 0, i]) shot_pod_side_cutout();
+        }
+      }
+    }
+        cylinder(r = ps_pod_wall_length, 
+                h = LARGE_VALUE, 
+                center = true, 
+                $fn = ps_shot_normal_fn);
+    }
+
+    difference() {
+      translate([0, 0, ps_pod_ring_thickness/2])
+        cylinder(r = ps_pod_ring_outer_radius, 
+                    h = ps_pod_ring_thickness, 
+                    center = true, 
+                    $fn = ps_shot_normal_fn);
+      union() {
+        for(i = [ps_pod_main_angle : ps_pod_main_angle : 360]) {
+          rotate([0, 0, i]) {
+            hull() {
+              translate([ps_pod_wall_length/2, 2 + ps_shot_wall_thick * 2, ps_pod_shot_depth]) {
+                cylinder(r = ps_shot_body_inner_radius + ps_shot_wall_thick, 
+                    h = LARGE_VALUE, 
+                    center = true, 
+                    $fn = ps_shot_normal_fn);
+              }
+              translate([ps_pod_wall_length/2, 2 + ps_shot_wall_thick * 2 + ps_pod_wall_length, ps_pod_shot_depth]) {
+                cylinder(r = ps_shot_body_inner_radius + ps_shot_wall_thick, 
+                    h = LARGE_VALUE, 
+                    center = true, 
+                    $fn = ps_shot_normal_fn);
+              }
+            }
+          }
+        }
+      }
+    }
+}
+
+/*/
+shot_pod();
+//*/
+
+/*/
+  union() {
+    for(i = [ps_pod_main_angle : ps_pod_main_angle : 360]) {
+      rotate([0, 0, i]) shot_pod_side_positive();
+    }
+  }
+  translate([120, 0, 0]) union() {
+    for(i = [ps_pod_main_angle : ps_pod_main_angle : 360]) {
+      rotate([0, 0, i]) shot_pod_side_cutout();
+    }
+  }
+//*/
+
+//translate([50, 0, 0]) shot_pod_draft();
+//rotate([0, 0, 90]) shot_pod();
+//rotate([0, 0, 180]) shot_pod();
+//rotate([0, 0, 270]) shot_pod();
+
+
+//ps_trough_units       = 3;
+//ps_trough_wall_thick  = 1.5;
+//ps_trough_floor_thick = 1.5;
+//ps_trough_height      = 10;
+
+ps_shot_tray_number_of_rows       = 6;
+ps_shot_tray_aqueduct_width       = 15;
+ps_shot_tray_aqueduct_height      = 25;
+ps_shot_tray_aqueduct_wall_height = 15;
+
+module shot_tray() {
+
+  shot_distance = 2 * (ps_shot_body_inner_radius + ps_shot_wall_thick) + ps_shot_flat_extrude + ps_shot_slip_gap;
+  trough_length = ps_trough_units * shot_distance + ps_trough_wall_thick;
+  trough_width  = 2 * (ps_shot_body_inner_radius + ps_shot_wall_thick + ps_shot_slip_gap + ps_trough_wall_thick);
+  box_length    = trough_length;
+  box_width     = trough_width + 2 * (ps_trough_wall_thick + ps_shot_slip_gap);
+    
+  full_aqueduct_height = ps_shot_tray_aqueduct_wall_height + ps_shot_tray_aqueduct_height;
+
+  // Trough boxes are perpendicular to the tray
+  tray_length = box_width * ps_shot_tray_number_of_rows;
+  tray_width  = box_length * 2 + ps_shot_tray_aqueduct_width;
+
+  translate([0, 0, ps_trough_floor_thick/2]) {
+    cube([tray_length, tray_width, ps_trough_floor_thick], center = true);
+  }
+  
+  for(i = [0 : 1 : ps_shot_tray_number_of_rows-1]) {
+    translate([i*box_width + (box_width - tray_length)/2, (tray_width - box_length)/2, 0]) {
+      rotate([0, 0, 90]) shot_trough_box(false);
+    }
+    translate([i*box_width + (box_width - tray_length)/2, (box_length - tray_width)/2, 0]) {
+      rotate([0, 0, 90]) shot_trough_box(false);
+    }
+  }
+  
+  translate([0, 0, full_aqueduct_height/2]) {
+    difference() {
+      union() {
+        cube([tray_length, ps_shot_tray_aqueduct_width, full_aqueduct_height], center = true);
+      }
+      union() {
+        translate([0, 0, full_aqueduct_height/2]) {
+          cube([tray_length - 2 * ps_trough_wall_thick,
+                ps_shot_tray_aqueduct_width - 2 * ps_trough_wall_thick,
+                2 * ps_shot_tray_aqueduct_wall_height],
+                center = true);
+        }
+      }
+    }
+  }
+}
+
+shot_tray();
